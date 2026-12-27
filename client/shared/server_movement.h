@@ -8,6 +8,12 @@
 #include <cstring>
 #include <vector>
 
+inline void PredictHeldJump(int buttons, int& oldButtons)
+{
+	const int jump = 1 << 1;
+	if (buttons & jump) oldButtons &= ~jump;
+}
+
 // bhoptools_move's landfix field: SuperLandfix_GetMethod's numbers, and 3 for the SourceJump plugin's
 // landfix, only taken from a server whose caps say it follows SourceJump's rules.
 enum LandfixMethod { LANDFIX_OFF = 0, LANDFIX_HAZE = 1, LANDFIX_OLIVIA = 2, LANDFIX_SOURCEJUMP = 3 };

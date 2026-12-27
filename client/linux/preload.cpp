@@ -546,13 +546,14 @@ static void RemoveFrametimeFloor()
 		CoreLog("frametime floor: the clamp isn't 0.001, leaving it");
 		return;
 	}
-	if (!mprotect_range((uintptr_t)site, sizeof(kFrametimeFloorNop), PROT_READ | PROT_WRITE | PROT_EXEC)) {
+	uint8_t* opcode = site + OFF_HostFilterTime_MaxOpcode;
+	if (!mprotect_range((uintptr_t)opcode, 1, PROT_READ | PROT_WRITE | PROT_EXEC)) {
 		CoreLog("frametime floor: code patch failed (mprotect)");
 		return;
 	}
-	memcpy(site, kFrametimeFloorNop, sizeof(kFrametimeFloorNop));
-	__builtin___clear_cache((char*)site, (char*)site + sizeof(kFrametimeFloorNop));
-	mprotect_range((uintptr_t)site, sizeof(kFrametimeFloorNop), PROT_READ | PROT_EXEC);
+	*opcode = 0x10; // maxsd -> movsd
+	__builtin___clear_cache((char*)opcode, (char*)opcode + 1);
+	mprotect_range((uintptr_t)opcode, 1, PROT_READ | PROT_EXEC);
 }
 
 // The main thread is never inside a patched function while it pumps SDL events.
@@ -583,6 +584,7 @@ static void InstallCodeHooks()
 	settings::SetApply([] {
 		const Settings& s = settings::Get();
 		core::SyncPredict();
+		movement_keys::SettingsChanged();
 		if (g_viewpunchRemoved != s.viewpunch) {
 			g_viewpunchRemoved = s.viewpunch;
 			ApplyViewpunch();

@@ -54,6 +54,9 @@ Downloads
 * When your map is missing or differs from the server's, the server's copy is fetched from fastdl.me. Map names with extra dots (`bhop_x.v2.bsp`) are allowed through.
 
 Options tab
+* Options → bhoptools has two independent movement settings, both off by default. Use ordinary movement binds and remove any null or W release aliases first.
+  * **Nulls** (`nulls`) gives the most recently pressed direction priority on each axis. Hold A, press D, then release D to resume moving left. W/S works the same way.
+  * **W release** (`wrelease`) releases forward when you press jump. Press forward again to resume. This also works with wheel jump and remapped keys.
 * `bhoptools` replaces the Multiplayer tab in Options: rawinput2 (mouse interpolation), prediction and clientside hud fixes (predicted speed, the local key overlay and bgs-jumpstats' HUD together). Everything is saved in `settings.cfg` (`rawinput`, `predict`, `viewpunch`, `fastdl`, `speedo`, `hudkeys`, `jsframe`, `chatglyphs`, `pollfix`); the fastdl.me map fix is only switched there, the chat glyph fallback with `chat_glyphs`.
 
 Hotkeys and console commands
@@ -77,7 +80,7 @@ Windows and Linux
   * Windows: Yes replaces the exe and starts the new one, No asks again next time, Cancel stops checking.
   * Linux: the popup comes up with the game window (Update, Ignore, Ignore forever). Update downloads the new `.so` next to the old one and restarts the game into it. The files are swapped on the next launch from Steam.
   * To check again after turning it off, delete `no_update_check` from the settings folder below.
-* Everything is switched from Options → `Fixes` or the hotkeys and commands above. Settings are kept in `%APPDATA%\bhoptools\settings.cfg` or `~/.config/bhoptools/settings.cfg`. With zastools loaded the tab is left to it.
+* Everything is switched from Options → `bhoptools` or the hotkeys and commands above. Settings are kept in `%APPDATA%\bhoptools\settings.cfg` or `~/.config/bhoptools/settings.cfg`. With zastools loaded the tab is left to it.
 * Only join servers the server browser shows as insecure.
 
 ### Troubleshooting

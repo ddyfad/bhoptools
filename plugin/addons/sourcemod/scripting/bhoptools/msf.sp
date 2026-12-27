@@ -2,6 +2,9 @@
 // aren't replicated either.
 char gS_MsfCvars[][] = { "momsurffix_ramp_bumpcount", "momsurffix_ramp_initial_retrace_length", "momsurffix_enable_noclip_workaround" };
 ConVar gCV_Msf[sizeof(gS_MsfCvars)];
+// Since October 2026, in the order of the client's bits 2 and 4. Older versions don't have them.
+char gS_MsfFixCvars[][] = { "momsurffix_bevel_fix", "momsurffix_disp_fix" };
+ConVar gCV_MsfFix[sizeof(gS_MsfFixCvars)];
 char gS_Msf[64];
 bool gB_MsfPending;
 
@@ -86,15 +89,36 @@ void UpdateMsf(Handle unloading = null)
 		}
 	}
 
+	int fixes = 0;
+
+	for (int i = 0; i < sizeof(gS_MsfFixCvars); i++)
+	{
+		if (gCV_MsfFix[i] == null && (gCV_MsfFix[i] = FindConVar(gS_MsfFixCvars[i])) != null)
+		{
+			gCV_MsfFix[i].AddChangeHook(OnMsfCvarChanged);
+		}
+
+		if (gCV_MsfFix[i] != null && gCV_MsfFix[i].BoolValue)
+		{
+			fixes |= 2 << i;
+		}
+	}
+
+	// The ground check was fixed just before momsurffix_bevel_fix was added, without a cvar of its own.
+	if (gCV_MsfFix[0] != null)
+	{
+		fixes |= 1;
+	}
+
 	char state[64];
 
 	if (loaded)
 	{
-		FormatEx(state, sizeof(state), "1 %d %x %d %d", gCV_Msf[0].IntValue, gCV_Msf[1].FloatValue, gCV_Msf[2].IntValue, MsfOS());
+		FormatEx(state, sizeof(state), "1 %d %x %d %d %d", gCV_Msf[0].IntValue, gCV_Msf[1].FloatValue, gCV_Msf[2].IntValue, MsfOS(), fixes);
 	}
 	else
 	{
-		state = "0 0 0 0 0";
+		state = "0 0 0 0 0 0";
 	}
 
 	if (StrEqual(state, gS_Msf))

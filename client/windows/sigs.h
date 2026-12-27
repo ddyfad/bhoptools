@@ -117,10 +117,10 @@ static const int VT_Panel_PerformLayout      = 134;
 static const int VT_Panel_OnMousePressed     = 106; // (MouseCode)
 static const int VT_Label_SetText            = 214; // (const char*); 213 is the wchar_t one
 static const int VT_Label_GetText            = 216; // (char*, int)
-static const ptrdiff_t OFF_Sheet_Pages       = 0x250;
-static const ptrdiff_t OFF_Sheet_PageCount   = 0x260;
-static const ptrdiff_t OFF_Sheet_Tabs        = 0x270;
-static const ptrdiff_t OFF_Sheet_TabCount    = 0x280;
+static const ptrdiff_t OFF_Sheet_Pages       = 0x270;
+static const ptrdiff_t OFF_Sheet_PageCount   = 0x280;
+static const ptrdiff_t OFF_Sheet_Tabs        = 0x290;
+static const ptrdiff_t OFF_Sheet_TabCount    = 0x2A0;
 static const int VT_IPanel_GetAbsPos         = 10;
 static const int VT_IPanel_SetVisible        = 14;
 static const int VT_IPanel_IsVisible         = 15;
@@ -155,6 +155,9 @@ static const char SIG_GetClientInterpAmount[] =
 	"40 53 48 83 EC 40 8B 05 ? ? ? ? A8 01 75 29 48 8B 0D ? ? ? ? 48 8D 15 ? ? ? ? 83 C8 01 89 05 ? ? ? ? 48 8B 01 FF 50 68 "
 	"48 8B D8 48 89 05 ? ? ? ? EB 07 48 8B 1D ? ? ? ? 48 85 DB 0F 84";
 
-// Host_AccumulateTime: min(host_frametime, 0.1) then max(.., 0.001); the maxsd is 15 bytes in.
+// Host_AccumulateTime: min(time, 0.1), load 0.001, round to float, maxsd.
 static const char SIG_HostAccumulateTime_MinFrametime[] =
-	"F2 0F 5D 0D ? ? ? ? 66 0F 5A C1 0F 5A D0 F2 0F 5F 15 ? ? ? ? 66 0F 5A CA";
+	"F2 0F 5D D1 F2 0F 10 0D ? ? ? ? 66 0F 5A C2 0F 5A D8 F2 0F 5F CB 66 0F 5A C9 F3 0F 11 0D";
+static const size_t OFF_HostAccumulateTime_Floor = 4;
+static const size_t OFF_HostAccumulateTime_Max = 19;
+static const unsigned char kFrametimeCopy[4] = { 0xF2, 0x0F, 0x10, 0xCB }; // movsd xmm1,xmm3

@@ -23,14 +23,14 @@ void Install()
 		CoreLog("single-letter folders: texture name check not found, not installing");
 		return;
 	}
-	int32_t rel1, rel2;
-	memcpy(&rel1, site + OFF_SlashSkip_Je1 + 2, 4);
-	memcpy(&rel2, site + OFF_SlashSkip_Je2 + 2, 4);
-	const uint8_t* skip = site + OFF_SlashSkip_Je1 + 6 + rel1;
+	// Both are je rel8.
+	const int8_t rel1 = (int8_t)site[OFF_SlashSkip_Je1 + 1];
+	const int8_t rel2 = (int8_t)site[OFF_SlashSkip_Je2 + 1];
+	const uint8_t* skip = site + OFF_SlashSkip_Je1 + 2 + rel1;
 	const ParsedSig inc = ParseSig(SIG_SlashSkip_Increment);
 	bool inText = false;
 	for (const auto& s : text) inText |= (uintptr_t)skip >= s.start && (uintptr_t)skip + inc.bytes.size() <= s.end;
-	if (skip != site + OFF_SlashSkip_Je2 + 6 + rel2 || !inText || memcmp(skip, inc.bytes.data(), inc.bytes.size()) != 0) {
+	if (skip != site + OFF_SlashSkip_Je2 + 2 + rel2 || !inText || memcmp(skip, inc.bytes.data(), inc.bytes.size()) != 0) {
 		CoreLog("single-letter folders: texture name check isn't the build this was written for, not installing");
 		return;
 	}

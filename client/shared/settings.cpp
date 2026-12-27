@@ -28,6 +28,8 @@ struct Field {
 const Field kFields[] = {
 	{ "rawinput",  &Settings::rawinput },
 	{ "predict",   &Settings::predict },
+	{ "nulls",     &Settings::nulls },
+	{ "wrelease",  &Settings::wrelease },
 	{ "pingfix",   &Settings::predict },  // read from files saved before the rename
 	{ "viewpunch", &Settings::viewpunch },
 	{ "fastdl",    &Settings::fastdl },

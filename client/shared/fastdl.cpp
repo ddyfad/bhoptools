@@ -124,6 +124,7 @@ bool Queue(void* dlman, const char* gamePath, bool bz2, bool plain)
 // The engine wants a 3-4 char extension after the first '.', which rejects "bhop_x.v2.bsp".
 bool Hooked_IsValidFileForTransfer(const char* filename)
 {
+	if (!filename) return false;
 	if (oIsValidFileForTransfer(filename)) return true;
 	size_t n = strlen(filename);
 	if (n < 5 || n > 259 || strcasecmp(filename + n - 4, ".bsp") != 0) return false;

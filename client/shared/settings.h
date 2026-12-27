@@ -8,6 +8,8 @@
 struct Settings {
 	bool rawinput  = true;
 	bool predict   = true;
+	bool nulls     = false;
+	bool wrelease  = false;
 	bool viewpunch = true;  // true removes it
 	bool fastdl    = true;
 	bool speedo    = true;

@@ -5,6 +5,7 @@
 
 #include "checkpoint_predict.h"
 #include "fastdl.h"
+#include "movement_keys.h"
 #include "options_tab.h"
 #include "settings.h"
 #include "spectate.h"
@@ -15,6 +16,7 @@ namespace core {
 // Before CHLClient::LevelInitPreEntity; returns the map name to pass on to it.
 inline const char* OnLevelInit(const char* mapname, bool cpReady, bool tpReady)
 {
+	movement_keys::Reset();
 	settings::ApplyRawInput(true);
 	if (cpReady) cp::OnLevelInit();
 	// A same-map reconnect keeps the level name, so the sim can't see it itself.
@@ -39,12 +41,13 @@ inline bool TogglePredict()
 }
 
 // GameUI and the client may load after us, and a failed look is a few ms of scanning, so this
-// tries the Options tab and spectate installs at most once a second until both are in.
+// tries the Options tab and spectate installs at most once a second until installed.
 inline void PollLateInstalls(double nowSeconds)
 {
-	static bool optionsDone = false, spectateDone = false;
+	static bool optionsDone = false, spectateDone = false, movementDone = false;
 	static double next = 0.0;
-	if ((optionsDone && spectateDone) || nowSeconds < next) return;
+	if ((optionsDone && spectateDone && movementDone) || nowSeconds < next) return;
+	if (!movementDone) movementDone = movement_keys::Install();
 	if (!optionsDone) optionsDone = options::Install();
 	if (!spectateDone) spectateDone = spectate::Install();
 	next = nowSeconds + 1.0;

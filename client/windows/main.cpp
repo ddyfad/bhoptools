@@ -612,25 +612,26 @@ DWORD InjectionEntryPoint(DWORD processID)
 
 	oCHostState_OnClientConnected = (CHostState_OnClientConnectedFn)(FindPatternLogged("engine.dll", "CHostState::OnClientConnected", "40 53 48 83 EC 60 80 B9 ? ? ? ? 00 48 8B D9 0F 84"));
 
-	// Host_AccumulateTime raises every frame to at least 1 ms, so above 1000 fps the client's clock
-	// runs ahead of real time and the server corrects it. NOP the maxsd against MIN_FRAMETIME; the
-	// game outlives the launcher, so the unload below puts it back.
+	// The engine loads 0.001 into xmm1 before maxsd xmm1,xmm3. Keep the
+	// upper clamp in xmm3 and copy it to xmm1, the register consumed below.
 	BYTE* frametimeSite = nullptr;
-	BYTE frametimeOriginal[8];
-	if (auto minFrametime = (BYTE*)FindPatternLogged("engine.dll", "Host_AccumulateTime min frametime", SIG_HostAccumulateTime_MinFrametime))
+	BYTE frametimeOriginal[4];
+	if (auto clamp = (BYTE*)FindPatternLogged("engine.dll", "Host_AccumulateTime min frametime", SIG_HostAccumulateTime_MinFrametime))
 	{
-		BYTE* site = minFrametime + 15;
+		BYTE* site = clamp + OFF_HostAccumulateTime_Max;
 		DWORD protect;
-		if (!FrametimeFloorPatchable(site))
+		if (!FrametimeFloorPatchable(clamp + OFF_HostAccumulateTime_Floor))
 			CoreLog("frametime floor: the clamp isn't 0.001, leaving it");
-		else if (VirtualProtect(site, 8, PAGE_EXECUTE_READWRITE, &protect))
+		else if (VirtualProtect(site, sizeof(frametimeOriginal), PAGE_EXECUTE_READWRITE, &protect))
 		{
-			memcpy(frametimeOriginal, site, 8);
+			memcpy(frametimeOriginal, site, sizeof(frametimeOriginal));
 			frametimeSite = site;
-			memcpy(site, kFrametimeFloorNop, 8);
-			VirtualProtect(site, 8, protect, &protect);
-			FlushInstructionCache(GetCurrentProcess(), site, 8);
+			memcpy(site, kFrametimeCopy, sizeof(frametimeOriginal));
+			VirtualProtect(site, sizeof(frametimeOriginal), protect, &protect);
+			FlushInstructionCache(GetCurrentProcess(), site, sizeof(frametimeOriginal));
+			CoreLog("frametime floor: removed 1 ms clamp");
 		}
+		else CoreLog("frametime floor: VirtualProtect failed");
 	}
 
 	auto inputsystem_factory = reinterpret_cast<CreateInterfaceFn>(GetProcAddress(GetModuleHandleA("inputsystem.dll"), "CreateInterface"));
@@ -689,22 +690,11 @@ DWORD InjectionEntryPoint(DWORD processID)
 	// The LEA at +25 loads gHUD.
 	auto ClientModeShared_Init = FindPatternLogged("client.dll", "ClientModeShared::Init", "48 89 5C 24 ? 48 89 74 24 ? 57 48 83 EC 30 48 8B F1 48 8D 15");
 	gHUD = ClientModeShared_Init ? (uintptr_t)AddrFromLea(ClientModeShared_Init + 25) : 0;
-	CHud_FindElement = (CHud_FindElementFn)FindPatternLogged("client.dll", "CHud::FindElement", "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC 20 33 DB 48 8B EA 48 8B F9 39 59");
+	CHud_FindElement = (CHud_FindElementFn)FindPatternLogged("client.dll", "CHud::FindElement", "48 89 5C 24 ? 48 89 6C 24 ? 48 89 74 24 ? 57 48 83 EC 20 33 DB 48 8B EA 48 8B F9 39 59 30 7E");
 	CBaseHudChat_ChatPrintf = (CBaseHudChat_ChatPrintfFn)FindPatternLogged("client.dll", "CBaseHudChat::ChatPrintf", "4C 89 4C 24 ? 48 89 4C 24 ? 55 53");
 	settings::Load();
 	if (g_rawInput2Ready)
 		rawprecise::Init(Plat_FloatTime);
-	BYTE nopBuffer[6] = { 0x90,0x90,0x90,0x90,0x90,0x90 };
-	BYTE jumpPredOriginalBytes[6];
-	// The `test byte ptr [reg+off], 2` of the "don't pogo stick" check.
-	auto jumpPred = reinterpret_cast<void*>(FindPatternLogged("client.dll", "autohop prediction", "F6 40 ? 02 75 ? 48 8B 05"));
-	DWORD jumpPredOriginalProtect;
-	if (jumpPred)
-	{
-		memcpy(jumpPredOriginalBytes, jumpPred, sizeof(jumpPredOriginalBytes));
-		VirtualProtect(jumpPred, sizeof(jumpPredOriginalBytes), PAGE_EXECUTE_READWRITE, &jumpPredOriginalProtect);
-	}
-
 	BYTE prleNew[6] = { 0x48, 0x83, 0xc4, 0x40,    0x5f,    0xc3 }; // add rsp, 0x40 ; pop rdi ; ret
 	BYTE prleOriginal[6]{};
 	auto pPlayerRoughLandingEffects = reinterpret_cast<void*>(FindPatternLogged("client.dll", "PlayerRoughLandingEffects", "40 57 48 83 EC 40 0F 57 C0"));
@@ -821,30 +811,24 @@ DWORD InjectionEntryPoint(DWORD processID)
 	else if (fastdlReady)
 		CloseHandle(CreateThread(nullptr, 0, LumpChecksumsThread, nullptr, 0, nullptr));
 
-	bool jumpPredPatched = false;
 	core::SyncPredict();
 	settings::SetApply([&]
 	{
 		const Settings& s = settings::Get();
 		core::SyncPredict();
+		movement_keys::SettingsChanged();
 		if (viewpunchRemoved != s.viewpunch)
 			setViewpunch(s.viewpunch);
 	});
 
 	g_hotkey = [&](int key)
 	{
-		if (key == 1 && !jumpPred)
+		if (key == 1)
 		{
-			HudPrint("BunnyhopAPE: unavailable (signature not found)");
-		}
-		else if (key == 1)
-		{
-			if (jumpPredPatched)
-				memcpy(jumpPred, jumpPredOriginalBytes, sizeof(jumpPredOriginalBytes));
+			if (g_teleportPredictReady)
+				HudPrint("BunnyhopAPE: %d", tp::ToggleAutohop());
 			else
-				memcpy(jumpPred, nopBuffer, sizeof(nopBuffer));
-			jumpPredPatched = !jumpPredPatched;
-			HudPrint("BunnyhopAPE: %d", jumpPredPatched);
+				HudPrint("BunnyhopAPE: unavailable (movement hook not installed)");
 		}
 		else if (key == 4)
 		{
@@ -870,19 +854,14 @@ DWORD InjectionEntryPoint(DWORD processID)
 	}
 	if (m_vecPunchAngle_RecvProp)
 		m_vecPunchAngle_RecvProp[6] = m_vecPunchAngle_RecvProp_Original;
-	if (jumpPred)
-	{
-		memcpy(jumpPred, jumpPredOriginalBytes, sizeof(jumpPredOriginalBytes));
-		VirtualProtect(jumpPred, sizeof(jumpPredOriginalBytes), jumpPredOriginalProtect, &jumpPredOriginalProtect);
-	}
 	if (frametimeSite)
 	{
 		DWORD protect;
-		if (VirtualProtect(frametimeSite, 8, PAGE_EXECUTE_READWRITE, &protect))
+		if (VirtualProtect(frametimeSite, sizeof(frametimeOriginal), PAGE_EXECUTE_READWRITE, &protect))
 		{
-			memcpy(frametimeSite, frametimeOriginal, 8);
-			VirtualProtect(frametimeSite, 8, protect, &protect);
-			FlushInstructionCache(GetCurrentProcess(), frametimeSite, 8);
+			memcpy(frametimeSite, frametimeOriginal, sizeof(frametimeOriginal));
+			VirtualProtect(frametimeSite, sizeof(frametimeOriginal), protect, &protect);
+			FlushInstructionCache(GetCurrentProcess(), frametimeSite, sizeof(frametimeOriginal));
 		}
 	}
 
@@ -899,6 +878,7 @@ DWORD InjectionEntryPoint(DWORD processID)
 	if (g_checkpointPredictReady)
 		cp::Detach();
 	speedo::Detach();
+	movement_keys::Uninstall();
 	options::Uninstall();
 	spectate::Uninstall();
 	if (g_inputCreateMoveSlot)

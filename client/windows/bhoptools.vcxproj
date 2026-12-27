@@ -35,6 +35,7 @@
     <ClCompile Include="..\shared\engine_trace.cpp" />
     <ClCompile Include="..\shared\momsurffix_predict.cpp" />
     <ClCompile Include="..\shared\settings.cpp" />
+    <ClCompile Include="..\shared\movement_keys.cpp" />
     <ClCompile Include="..\shared\options_tab.cpp" />
     <ClCompile Include="..\shared\spectate.cpp" />
     <ClCompile Include="..\shared\download_progress.cpp" />

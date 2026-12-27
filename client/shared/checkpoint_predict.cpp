@@ -844,7 +844,7 @@ void Cmd_LandfixSkip(const CCommandX& c)
 	if ((int)g_hazeSkip.size() == total) TeleportPredict_SetHazeSkip(g_hazeSkip);
 }
 
-// bhoptools_msf <session> <loaded> <bumpcount> <retrace length, float bits> <noclip workaround> <os, 1 Windows>
+// bhoptools_msf <session> <loaded> <bumpcount> <retrace length, float bits> <noclip workaround> <os, 1 Windows> [<fixes>]
 void Cmd_Msf(const CCommandX& c)
 {
 	if (c.argc < 7 || !g_caps || !(g_serverFlags & kServerMsf) || ArgInt(c, 1) != g_session) return;
@@ -855,7 +855,8 @@ void Cmd_Msf(const CCommandX& c)
 	s.retrace          = retrace < 0.2f ? 0.2f : (retrace > 5.0f ? 5.0f : retrace);
 	s.noclipWorkaround = ArgInt(c, 5) != 0;
 	s.windowsServer    = ArgInt(c, 6) == 1;
-	s.sourceJump       = (g_serverFlags & kServerSjMsf) != 0;
+	// Older plugins don't send the fixes; SourceJump's port always has them all.
+	s.fixes            = (g_serverFlags & kServerSjMsf) ? kMsfFixAll : c.argc > 7 ? ArgInt(c, 7) & kMsfFixAll : 0;
 	msf::SetSettings(s, true);
 }
 

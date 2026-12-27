@@ -49,6 +49,9 @@ struct Vector3 { float x, y, z; };
 typedef void  (*ProcessMovementFn)(void* thisptr, void* pPlayer, void* pMove);
 typedef void  (*ViewAnglesFn)(void*, Vector3*);
 
+#ifdef _WIN32
+std::atomic<bool> g_autohop{false};
+#endif
 ProcessMovementFn oProcessMovement = nullptr;
 ViewAnglesFn      oGetViewAngles   = nullptr;
 ViewAnglesFn      oSetViewAngles   = nullptr;
@@ -1189,6 +1192,11 @@ void Hooked_ProcessMovement(void* thisptr, void* pPlayer, void* pMove)
     if (!pMove || !pPlayer) { oProcessMovement(thisptr, pPlayer, pMove); return; }
 
     char* md = static_cast<char*>(pMove);
+#ifdef _WIN32
+    // Predict held jump through CMoveData instead of patching CheckJumpButton.
+    if (g_autohop.load(std::memory_order_relaxed))
+        PredictHeldJump(*reinterpret_cast<const int*>(md + MV_Buttons), *reinterpret_cast<int*>(md + MV_OldButtons));
+#endif
     Vector3* origin   = reinterpret_cast<Vector3*>(md + MV_AbsOrigin);
     Vector3* velocity = reinterpret_cast<Vector3*>(md + MV_Velocity);
     char* pl = static_cast<char*>(pPlayer);
@@ -1575,6 +1583,15 @@ bool ResolveNetvars()
     if (ok) g_netvarsReady.store(true, std::memory_order_release);
     return ok;
 }
+
+#ifdef _WIN32
+bool ToggleAutohop()
+{
+    const bool on = !g_autohop.load(std::memory_order_relaxed);
+    g_autohop.store(on, std::memory_order_relaxed);
+    return on;
+}
+#endif
 
 bool Enabled() { return g_enabled; }
 

@@ -19,8 +19,10 @@ const int kVT_TryPlayerMove   = 32;  // (Vector* firstDest, CGameTrace* firstTra
 const int kVT_GetCheckInterval   = 28;  // (IntervalType_t)
 const int kVT_CheckStuck         = 39;
 const int kVT_TestPlayerPosition = 51;  // (const Vector&, int group, trace_t&), CBaseHandle by hidden pointer
+// Stack frame size and spill offsets change across compiler builds. Keep the
+// saved registers, argument moves and slot check as independent evidence.
 const char kSigTryPlayerMove[] =
-	"4C 8B DC 49 89 5B 18 49 89 53 10 55 56 57 41 54 41 55 41 56 41 57 49 8D AB 88 FE FF FF 48 81 EC 40 02 00 00 48 8B 41 10 45 33 E4";
+	"48 8B C4 48 89 58 ? 48 89 50 ? 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 ? ? FF FF 48 81 EC ? ? 00 00 0F 29 70 ? 48 8B F9 0F 29 78 ? 4D 8B F8";
 // GetPlayerMaxs through [rax+48h], GetPlayerMins through [r10+40h], then Ray_t::Init from start (a
 // twin at a lower address inits from end).
 const char kSigTracePlayerBBox[] =
@@ -290,9 +292,11 @@ bool Init(void* gameMovement)
 	if (!ClientBytes(tpm) || !ClientBytes(tpbb) || !ClientBytes(g_vt[kVT_GetPlayerMins]) || !ClientBytes(g_vt[kVT_GetPlayerMaxs]))
 		return Fail("a GameMovement vtable slot points outside " CLIENT_MODULE);
 #ifdef _WIN32
-	if (FindPatternLogged(CLIENT_MODULE, "CGameMovement::TryPlayerMove", kSigTryPlayerMove) != (uintptr_t)tpm
-			|| FindPatternLogged(CLIENT_MODULE, "CGameMovement::TracePlayerBBox", kSigTracePlayerBBox) != (uintptr_t)tpbb)
-		return Fail("TryPlayerMove or TracePlayerBBox isn't in its vtable slot");
+	const uintptr_t move = FindPatternLogged(CLIENT_MODULE, "CGameMovement::TryPlayerMove", kSigTryPlayerMove);
+	const uintptr_t trace = FindPatternLogged(CLIENT_MODULE, "CGameMovement::TracePlayerBBox", kSigTracePlayerBBox);
+	if (!move || !trace) return Fail("movement signature missing");
+	if (move != (uintptr_t)tpm) return Fail("TryPlayerMove vtable slot mismatch");
+	if (trace != (uintptr_t)tpbb) return Fail("TracePlayerBBox vtable slot mismatch");
 #endif
 	const uint8_t* tpbbCode = static_cast<const uint8_t*>(tpbb);
 	const size_t tpbbLen = Min(ClientBytes(tpbb), kTracePlayerBBoxScan);
@@ -376,7 +380,7 @@ void SetSettings(const MsfSettings& s, bool log)
 {
 	const MsfSettings& o = g_settings;
 	if (s.known == o.known && (!s.known || (s.bumpcount == o.bumpcount && s.retrace == o.retrace
-			&& s.noclipWorkaround == o.noclipWorkaround && s.windowsServer == o.windowsServer && s.sourceJump == o.sourceJump)))
+			&& s.noclipWorkaround == o.noclipWorkaround && s.windowsServer == o.windowsServer && s.fixes == o.fixes)))
 		return;
 	g_settings = s;
 	if (!log) return;
@@ -394,9 +398,9 @@ void Describe(char* buf, size_t size)
 {
 	const MsfSettings& s = g_settings;
 	if (!s.known) snprintf(buf, size, "off (server has no momsurffix2)");
-	else snprintf(buf, size, "%sbumpcount %d, retrace length %g, noclip workaround %d%s%s", g_attached ? "" : "unavailable, server: ",
+	else snprintf(buf, size, "%sbumpcount %d, retrace length %g, noclip workaround %d%s%s%s", g_attached ? "" : "unavailable, server: ",
 		s.bumpcount, s.retrace, s.noclipWorkaround ? 1 : 0, s.windowsServer ? ", windows server" : "",
-		s.sourceJump ? ", bevel and disp fixes" : "");
+		(s.fixes & kMsfFixBevel) ? ", bevel fix" : "", (s.fixes & kMsfFixDisp) ? ", disp fix" : "");
 }
 
 }

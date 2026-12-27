@@ -15,10 +15,14 @@ struct MsfSettings {
 	float retrace          = 0.2f;
 	bool  noclipWorkaround = true;
 	bool  windowsServer    = false;
-	// The SourceJump plugin's port of momsurffix2 d0bb295: bevel_fix and disp_fix on, and the one-plane
-	// clip in the air, where momsurffix2 has it.
-	bool  sourceJump       = false;
+	int   fixes            = 0;  // kMsfFix*
 };
+
+// What momsurffix2 changed in October 2026.
+const int kMsfFixAirClip = 1 << 0;  // the one-plane clip runs in the air; before 55e8ad7 it ran on the ground
+const int kMsfFixBevel   = 1 << 1;  // momsurffix_bevel_fix
+const int kMsfFixDisp    = 1 << 2;  // momsurffix_disp_fix
+const int kMsfFixAll     = kMsfFixAirClip | kMsfFixBevel | kMsfFixDisp;
 
 struct MsfMove {
 	float* origin;
@@ -310,16 +314,19 @@ inline int MsfTryPlayerMove(MsfWorld& w, const MsfSettings& s, const MsfMove& m,
 
 		if (firstDest && MsfIsEqual(end, firstDest)) {
 			pm = firstTrace;
-			if (s.sourceJump && pm->fraction < 1.0f && !pm->startsolid && pm->dispFlags != 0)
+			if ((s.fixes & kMsfFixDisp) && pm->fraction < 1.0f && !pm->startsolid && pm->dispFlags != 0)
 				MsfFixDispSeamPlane(w, origin, firstDest, *pm);
 		} else if (stuck_on_ramp && has_valid_plane) {
 			w.Trace(fixed_origin, end, nullptr, nullptr, *pm);
 			MsfCopy(valid_plane, pm->plane.normal);
 		} else {
 			w.Trace(origin, end, nullptr, nullptr, *pm);
-			if (s.sourceJump && pm->fraction < 1.0f && !pm->startsolid) {
-				if (pm->dispFlags != 0) MsfFixDispSeamPlane(w, origin, end, *pm);
-				else if (!m.onGround) MsfFixBevelPlane(w, origin, end, *pm);
+			if (pm->fraction < 1.0f && !pm->startsolid) {
+				if (pm->dispFlags != 0) {
+					if (s.fixes & kMsfFixDisp) MsfFixDispSeamPlane(w, origin, end, *pm);
+				} else if ((s.fixes & kMsfFixBevel) && !m.onGround) {
+					MsfFixBevelPlane(w, origin, end, *pm);
+				}
 			}
 		}
 
@@ -371,7 +378,7 @@ inline int MsfTryPlayerMove(MsfWorld& w, const MsfSettings& s, const MsfMove& m,
 		MsfCopy(pm->plane.normal, planes[numplanes]);
 		numplanes++;
 
-		if (numplanes == 1 && m.walking && (s.sourceJump ? !m.onGround : m.onGround)) {
+		if (numplanes == 1 && m.walking && m.onGround != ((s.fixes & kMsfFixAirClip) != 0)) {
 			float clipped[3];
 			if (planes[0][2] >= 0.7f) {
 				MsfClipVelocity(s, original_velocity, planes[0], clipped, 1.0f);

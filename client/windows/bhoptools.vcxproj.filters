@@ -45,6 +45,9 @@
     <ClCompile Include="..\shared\settings.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
+    <ClCompile Include="..\shared\movement_keys.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
     <ClCompile Include="..\shared\options_tab.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>

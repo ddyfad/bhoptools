@@ -14,7 +14,7 @@ static const int VT_CInput_IN_SetSampleTime = 16; // (float frametime), host_fra
 
 // client.so CGameMovement::PlayerRoughLandingEffects body, punch store; vtable index and field offsets wildcarded.
 static const char SIG_RoughLanding_PunchStore[] =
-	"FF 90 ? ? 00 00 49 8B 5C 24 08 66 0F EF C0 66 0F EF C9 F3 0F 5A 83 ? ? 00 00";
+	"FF 90 ? ? 00 00 4C 8B 63 08 66 0F EF C0 66 0F EF D2 F3 41 0F 5A 84 24 ? ? 00 00";
 static const size_t OFF_RoughLanding_PatchSite = 6;
 
 // Same body's epilogue, anchored on the PITCH clamp compare so a neighbouring epilogue can't match.
@@ -38,15 +38,18 @@ static const ptrdiff_t OFF_RequestContext_bAsHTTP       = 0x003;
 static const ptrdiff_t OFF_RequestContext_nBytesTotal   = 0x618;
 static const ptrdiff_t OFF_RequestContext_nBytesCurrent = 0x61C;
 
-// Host_FilterTime's maxsd of host_frametime against MIN_FRAMETIME (0.001). It NOPs out.
-static const char SIG_HostFilterTime_MinFrametime[] = "F2 0F 5F 0D ? ? ? ? 66 0F EF C0 F2 0F 5A C1 EB";
+// Host_FilterTime loading MIN_FRAMETIME (0.001) into xmm2; the maxsd xmm2, xmm1 that applies it to host_frametime
+// follows. Turning that into movsd xmm2, xmm1 keeps the real frame time.
+static const char SIG_HostFilterTime_MinFrametime[] =
+	"F2 0F 10 15 ? ? ? ? F2 0F 5D C8 66 0F EF C0 F2 0F 5A C9 F3 0F 5A C9 F2 0F 5F D1 F2 0F 5A C2";
+static const size_t OFF_HostFilterTime_MaxOpcode = 26; // the 5F of maxsd xmm2, xmm1 (F2 0F 5F D1)
 
 // CEngineVGui::UpdateCustomProgressBar vtable thunk, which holds the GameUI null check.
 static const char SIG_CEngineVGui_UpdateCustomProgressBar_Thunk[] =
 	"48 83 3D ? ? ? ? 00 48 89 F7 74 03 EB ? 90 C3";
 // The body, trampolined; our own calls still go through the thunk.
 static const char SIG_CEngineVGui_UpdateCustomProgressBar[] =
-	"55 BA 00 04 00 00 48 89 E5 41 54 4C 8D A5 F0 FB FF FF 48 81 EC 18 04 00 00";
+	"55 BA 00 04 00 00 48 89 E5 53 48 8D 9D F0 FB FF FF 48 81 EC 18 04 00 00";
 static const size_t HOOK_COPY_CEngineVGui_UpdateCustomProgressBar = 6;
 
 // DownloadCache::PersistToDisk(this, RequestContext_t*).
@@ -61,12 +64,12 @@ static const size_t HOOK_COPY_DecompressBZipToDisk = 6;
 
 // BZ2_bzread(BZFILE*, void*, int), statically linked bzlib; jz rel8 wildcarded.
 static const char SIG_BZ2_bzread[] =
-	"83 BF E8 13 00 00 04 74 ? 55 49 89 F8 89 D1 48 89 F2 48 89 E5 4C 89 C6 48 83 EC 10 48 8D 7D FC";
+	"83 BF E8 13 00 00 04 74 ? 55 89 D1 48 89 F2 48 89 FE 48 89 E5 48 83 EC 10 48 8D 45 FC";
 static const size_t HOOK_COPY_BZ2_bzread = 7;
 
 // engine.so CClientState::ProcessServerInfo(this, SVC_ServerInfo*); call rel32 wildcarded.
 static const char SIG_CClientState_ProcessServerInfo[] =
-	"55 48 89 E5 41 55 41 54 49 89 FC 53 48 89 F3 48 83 EC 08 E8 ? ? ? ? 48 89 DE 4C 89 E7";
+	"55 48 89 E5 41 55 41 54 49 89 F4 53 48 89 FB 48 83 EC 08 E8 ? ? ? ? 4C 89 E6 48 89 DF";
 static const size_t HOOK_COPY_CClientState_ProcessServerInfo = 6;
 
 static const ptrdiff_t OFF_SVC_ServerInfo_m_nMapMD5   = 0x38; // MD5Value_t, map lumps
@@ -78,7 +81,7 @@ static const char SIG_MD5_MapFile[] =
 
 // engine.so CDownloadManager::Queue(this, baseURL, urlPath, gamePath).
 static const char SIG_CDownloadManager_Queue[] =
-	"55 48 89 E5 41 57 49 89 D7 41 56 49 89 FE 48 89 CF 41 55 49 89 F5 41 54 49 89 CC 53";
+	"55 48 89 E5 41 57 41 56 49 89 D6 41 55 49 89 FD 48 89 CF 41 54 49 89 F4 53 48 89 CB";
 static const size_t HOOK_COPY_CDownloadManager_Queue = 6;
 
 // QueueInternal devirtualises slot 4 against the default, so swap the slot, don't patch the function.
@@ -90,19 +93,21 @@ static const ptrdiff_t OFF_RequestContext_gamePath = 0x314;
 
 // engine.so IsValidFileForTransfer(const char*); call rel32 wildcarded.
 static const char SIG_IsValidFileForTransfer[] =
-	"55 48 89 E5 41 55 49 89 FD 41 54 53 48 81 EC 18 01 00 00 E8 ? ? ? ? 3D 03 01 00 00";
-static const size_t HOOK_COPY_IsValidFileForTransfer = 6;
+	"48 85 FF 0F 84 ? ? ? ? 55 48 89 E5 41 55 41 54 53 48 89 FB 48 81 EC 18 01 00 00 80 3F 00";
+// Includes the prologue's test rdi, rdi / je rel32. The je isn't relocated, so the hook must never pass a null name on.
+static const size_t HOOK_COPY_IsValidFileForTransfer = 9;
 
 // client.so CHLClient vtable, reached via CreateInterface("VClient017").
 static const int VT_CHLClient_LevelInitPreEntity = 5; // (const char* mapname)
 
 // CGameMovement::ProcessMovement, reading gpGlobals->frametime.
 static const char SIG_ProcessMovementGlobals[] =
-	"4C 8D 25 ? ? ? ? 49 8D 8D ? ? 00 00 53 F3 0F 10 86 ? ? 00 00 48 89 D3 "
-	"48 8B 15 ? ? ? ? 49 8B 04 24 F3 0F 10 60 10 F3 0F 59 C4";
+	"4C 8D 25 ? ? ? ? 49 8D 8D ? ? 00 00 53 F3 0F 10 8E ? ? 00 00 48 89 D3 48 8B 15 ? ? ? "
+	"? 49 8B 04 24 F3 0F 10 58 10 F3 0F 59 CB";
 
 // CPrediction::StartCommand storing the usercmd in m_pCurrentCommand.
-static const char SIG_StartCommandStore[] = "E8 ? ? ? ? 4C 89 A3 ? ? ? ? 4C 89 E7 E8";
+static const char SIG_StartCommandStore[] =
+	"E8 ? ? ? ? 4C 89 A3 ? ? ? ? 4C 89 E7 E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 89 18";
 static const size_t OFF_StartCommandStore_Disp = 8;
 
 // ClientModeShared::Init, which opens with GET_HUDELEMENT(CHudChat).
@@ -215,10 +220,10 @@ static const char RTTI_PropertySheet[]         = "N4vgui13PropertySheetE";
 
 // materialsystem.so CShaderSystem::LoadTexture's leading-slash check (see singleletter_fix.cpp).
 static const char SIG_ShaderSystem_LoadTexture_SlashSkip[] =
-	"80 38 2F 49 89 C6 0F 84 ? ? ? ? 80 78 01 2F 0F 84 ? ? ? ?";
+	"80 38 2F 49 89 C6 74 ? 80 78 01 2F 74 ?";
 static const size_t OFF_SlashSkip_Je1    = 6;
-static const size_t OFF_SlashSkip_Index  = 14; // disp8 of the second cmp
-static const size_t OFF_SlashSkip_Je2    = 16;
+static const size_t OFF_SlashSkip_Index  = 10; // disp8 of the second cmp
+static const size_t OFF_SlashSkip_Je2    = 12;
 static const char SIG_SlashSkip_Increment[] = "49 83 C6 01";
 
 static const char RTTI_CSPlayer[] = "10C_CSPlayer";
@@ -228,5 +233,5 @@ static const int VT_CSPlayer_GetObserverTarget = 307;
 static const int VT_CSPlayer_CalcInEyeCamView  = 358; // (Vector& eye, QAngle& angles, float& fov)
 // GetClientInterpAmount: max(cl_interp, cl_interp_ratio / cl_updaterate). No vtable entry.
 static const char SIG_GetClientInterpAmount[] =
-	"55 48 89 E5 41 54 48 83 EC 18 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? 4C 8B 25 ? ? ? ? 4D 85 E4 0F 84 ? ? ? ? "
-	"48 8B 3D ? ? ? ? 48 8B 07 FF 90 A8 00 00 00 48 8B 3D ? ? ? ? F3 0F 11 45 E8";
+	"55 48 89 E5 41 56 53 48 83 EC 10 0F B6 05 ? ? ? ? 84 C0 0F 84 ? ? ? ? 48 8B 1D ? ? ? "
+	"? 48 85 DB 0F 84 ? ? ? ? 48 8B 3D ? ? ? ? 48 8B 07 FF 90 A8 00 00 00";

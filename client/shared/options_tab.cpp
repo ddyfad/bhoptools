@@ -59,6 +59,8 @@ const Row kRows[] = {
 	{ &Settings::rawprecise, nullptr,           L"rawinput2 precise" },
 #endif
 	{ &Settings::predict,   nullptr,            L"prediction" },
+	{ &Settings::nulls,     nullptr,            L"nulls" },
+	{ &Settings::wrelease,  nullptr,            L"w release" },
 	{ &Settings::speedo,    &Settings::hudkeys, L"clientside hud fixes" },
 	{ &Settings::updates,   nullptr,            L"ask about updates when starting" },
 };

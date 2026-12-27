@@ -11,6 +11,8 @@ namespace tp {
 bool Init();
 
 #ifdef _WIN32
+bool ToggleAutohop();
+
 // Inside the caller's Detours transaction.
 void Attach();
 // Windows unhooks when the launcher exits; the Linux .so stays for the life of the game.

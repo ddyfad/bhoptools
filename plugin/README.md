@@ -57,10 +57,10 @@ momsurffix2 detours `CGameMovement::TryPlayerMove` and replaces it: more bumps, 
 The hello response has capability flag 128 (`CAPS_MSF`). Clients that set hello flag 128 then get, after `bhoptools_caps` and again on every change:
 
 ```
-bhoptools_msf <session> <loaded> <bumpcount> <retrace length> <noclip workaround> <os>
+bhoptools_msf <session> <loaded> <bumpcount> <retrace length> <noclip workaround> <os> <fixes>
 ```
 
-`<retrace length>` (`momsurffix_ramp_initial_retrace_length`) is the float's bits in hex; `<bumpcount>` and `<noclip workaround>` are `momsurffix_ramp_bumpcount` and `momsurffix_enable_noclip_workaround`. `<os>` is `OSType` from the plugin's gamedata (1 Windows, 2 Linux): on Windows it clips velocity with its own copy of the old `ClipVelocity`, on Linux with the engine's. All 0 when momsurffix2 isn't running.
+`<retrace length>` (`momsurffix_ramp_initial_retrace_length`) is the float's bits in hex; `<bumpcount>` and `<noclip workaround>` are `momsurffix_ramp_bumpcount` and `momsurffix_enable_noclip_workaround`. `<os>` is `OSType` from the plugin's gamedata (1 Windows, 2 Linux): on Windows it clips velocity with its own copy of the old `ClipVelocity`, on Linux with the engine's. `<fixes>` is what the version from October 2026 changed: 1 the one-plane clip runs in the air instead of on the ground, 2 `momsurffix_bevel_fix`, 4 `momsurffix_disp_fix`. Older plugins leave it out, and older momsurffix2 versions give 0. All 0 when momsurffix2 isn't running.
 
 ## Checkpoint menu
 
